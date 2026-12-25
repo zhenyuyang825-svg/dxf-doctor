@@ -21,3 +21,9 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 ## 状态
 
 - 2026-12-25：仓库创建，项目计划确立，报名材料准备中。
+
+## 离线报告查看器（前端候选）
+- 打开 `web/report-viewer.html`，可导入 Schema v1 JSON 报告、查看实体和问题计数、筛选严重等级与搜索。
+- 演示按钮使用明确标记的合成数据，并不代表已完成 DXF 解析；MoonBit 核心尚待实现。
+- Windows Chrome 离线 smoke test：`pwsh -File tests/run-report-viewer-smoke.ps1`（也可指定 -ChromePath）。
+- 该独立模块由 Antigravity 辅助生成，由 Dot 审查与测试；未使用真实用户图纸。

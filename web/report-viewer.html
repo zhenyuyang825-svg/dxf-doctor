@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DXF Doctor 离线报告查看器</title>
+<style>
+  :root { --bg: #f6f8fa; --card: #fff; --border: #d0d7de; --text: #1f2328; --muted: #59636e; --err: #cf222e; --warn: #9a6700; --info: #0969da; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  header, .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub, .muted { color: var(--muted); font-size: 13px; margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  textarea { width: 100%; min-height: 96px; font: 12px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+  button, input[type="search"], select, .file-btn { font: inherit; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); }
+  button, .file-btn { cursor: pointer; }
+  button:hover, .file-btn:hover { background: #f3f4f6; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+  .primary { background: #1f2328; color: #fff; border-color: #1f2328; }
+  .primary:hover { background: #32383f; }
+  .notice { padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #f6f8fa; }
+  .notice.err { border-color: #ff8182; background: #ffebe9; color: var(--err); }
+  .notice.demo { border-color: #d4a72c; background: #fff8c5; color: #6f4c00; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .stat { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .sev-error { background: #ffebe9; color: var(--err); }
+  .sev-warning { background: #fff8c5; color: var(--warn); }
+  .sev-info { background: #ddf4ff; color: var(--info); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+  .issue { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+  .list { display: grid; gap: 8px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>DXF Doctor 离线报告查看器</h1>
+    <p class="sub">仅用于本地查看与筛选 JSON 诊断报告（Schema v1）。本页面不会解析 DXF 文件、不联网、不上传数据、不修改报告。</p>
+  </header>
+
+  <section class="card" aria-labelledby="input-title">
+    <h2 id="input-title" class="sr-only">导入报告</h2>
+    <label for="jsonInput" class="muted">粘贴 JSON 报告内容，或选择本地 .json 文件：</label>
+    <textarea id="jsonInput" placeholder='{"schema_version":1,"source_name":"example.dxf","entity_counts":{},"issues":[]}'></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="loadBtn" type="button" class="primary">解析并加载 JSON</button>
+      <label class="file-btn" for="fileInput">选择本地 JSON 文件</label>
+      <input id="fileInput" type="file" accept=".json,application/json" class="sr-only">
+      <button id="demoBtn" type="button">加载合成示例数据（非真实 DXF 解析）</button>
+      <button id="clearBtn" type="button">清空</button>
+    </div>
+  </section>
+
+  <div id="statusBox" class="notice" role="status" aria-live="polite">尚未加载报告。请粘贴 JSON、选择本地文件或加载合成示例数据。</div>
+
+  <section id="reportSection" class="card" hidden aria-labelledby="summary-title">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div>
+        <h2 id="summary-title" style="margin:0;font-size:16px">报告概览</h2>
+        <p id="sourceLabel" class="sub"></p>
+      </div>
+      <span id="demoTag" class="badge sev-warning" hidden>合成示例数据（非真实解析）</span>
+    </div>
+    <div id="stats" class="stats"></div>
+    <div id="entities" class="chips" aria-label="实体计数"></div>
+  </section>
+
+  <section id="issuesSection" class="card" hidden aria-labelledby="issues-title">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 id="issues-title" style="margin:0;font-size:16px">诊断问题列表</h2>
+      <div class="row">
+        <label for="searchInput" class="sr-only">搜索问题</label>
+        <input id="searchInput" type="search" placeholder="搜索规则、消息、图层、句柄、建议…">
+        <label for="sevFilter" class="sr-only">按严重级别筛选</label>
+        <select id="sevFilter">
+          <option value="all">全部级别</option>
+          <option value="error">错误 (error)</option>
+          <option value="warning">警告 (warning)</option>
+          <option value="info">提示 (info)</option>
+        </select>
+      </div>
+    </div>
+    <p id="filterInfo" class="sub" style="margin-bottom:8px"></p>
+    <div id="issueList" class="list"></div>
+  </section>
+</main>
+<script>
+(() => {
+  const DEMO_REPORT = {
+    schema_version: 1,
+    source_name: "synthetic-demo.dxf",
+    entity_counts: { LINE: 12, CIRCLE: 3, LWPOLYLINE: 5 },
+    issues: [
+      { rule_id: "ZERO_LENGTH_LINE", severity: "error", message: "检测到长度为 0 的线段实体", entity_handle: "A1F", layer: "WALL", line: 142, suggestion: "检查并移除退化线段后再导出" },
+      { rule_id: "LAYER_UNUSED", severity: "warning", message: "图层未包含任何实体", entity_handle: null, layer: "old_temp", line: null, suggestion: "确认无引用后可清理该图层" },
+      { rule_id: "EXTENTS_LARGE", severity: "info", message: "图形边界范围较大，建议核对绘图单位", entity_handle: null, layer: "0", line: 28, suggestion: "核对 $INSUNITS 设置" }
+    ]
+  };
+  const SEVS = ["error", "warning", "info"];
+  const SEV_ZH = { error: "错误", warning: "警告", info: "提示" };
+  const $ = (id) => document.getElementById(id);
+  let state = { report: null, isDemo: false };
+
+  const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+
+  function validateReport(d) {
+    if (!isObj(d)) return "根节点必须为 JSON 对象";
+    if (d.schema_version !== 1) return "schema_version 必须为数字 1";
+    if (typeof d.source_name !== "string" || !d.source_name.trim()) return "source_name 必须为非空字符串";
+    if (!isObj(d.entity_counts)) return "entity_counts 必须为键值对象";
+    for (const [k, v] of Object.entries(d.entity_counts)) {
+      if (!Number.isInteger(v) || v < 0) return `entity_counts.${k} 必须为非负整数`;
+    }
+    if (!Array.isArray(d.issues)) return "issues 必须为数组";
+    for (let i = 0; i < d.issues.length; i++) {
+      const it = d.issues[i], p = `issues[${i}]`;
+      if (!isObj(it)) return `${p} 必须为对象`;
+      if (typeof it.rule_id !== "string" || !it.rule_id.trim()) return `${p}.rule_id 必须为非空字符串`;
+      if (!SEVS.includes(it.severity)) return `${p}.severity 必须为 error / warning / info`;
+      if (typeof it.message !== "string") return `${p}.message 必须为字符串`;
+      if (it.entity_handle !== null && typeof it.entity_handle !== "string") return `${p}.entity_handle 必须为字符串或 null`;
+      if (it.layer !== null && typeof it.layer !== "string") return `${p}.layer 必须为字符串或 null`;
+      if (it.line !== null && (!Number.isInteger(it.line) || it.line < 0)) return `${p}.line 必须为非负整数或 null`;
+      if (it.suggestion !== null && typeof it.suggestion !== "string") return `${p}.suggestion 必须为字符串或 null`;
+    }
+    return null;
+  }
+
+  function setStatus(msg, kind = "") {
+    const box = $("statusBox");
+    box.className = kind ? `notice ${kind}` : "notice";
+    box.textContent = msg;
+  }
+
+  function renderIssues() {
+    const list = $("issueList");
+    const r = state.report;
+    if (!r) return;
+    const q = $("searchInput").value.trim().toLowerCase();
+    const sev = $("sevFilter").value;
+    const filtered = r.issues.filter((it) => {
+      if (sev !== "all" && it.severity !== sev) return false;
+      if (!q) return true;
+      return [it.rule_id, it.message, it.layer, it.entity_handle, it.suggestion]
+        .some((v) => typeof v === "string" && v.toLowerCase().includes(q));
+    });
+    $("filterInfo").textContent = `显示 ${filtered.length} / ${r.issues.length} 条问题`;
+    if (!filtered.length) {
+      list.replaceChildren(el("div", "notice", r.issues.length ? "没有匹配当前筛选条件的问题。" : "该报告未包含任何问题。"));
+      return;
+    }
+    const nodes = filtered.map((it) => {
+      const card = el("article", "issue");
+      const top = el("div", "row");
+      top.append(el("span", `badge sev-${it.severity}`, `${SEV_ZH[it.severity]} (${it.severity})`), el("strong", "", it.rule_id));
+      const meta = el("div", "meta");
+      meta.append(
+        el("span", "", `图层: ${it.layer ?? "—"}`),
+        el("span", "", `句柄: ${it.entity_handle ?? "—"}`),
+        el("span", "", `行号: ${it.line ?? "—"}`)
+      );
+      card.append(top, el("div", "", it.message), meta);
+      if (it.suggestion) card.append(el("div", "muted", `建议: ${it.suggestion}`));
+      return card;
+    });
+    list.replaceChildren(...nodes);
+  }
+
+  function renderReport() {
+    const r = state.report;
+    const has = Boolean(r);
+    $("reportSection").hidden = !has;
+    $("issuesSection").hidden = !has;
+    if (!has) return;
+    $("sourceLabel").textContent = `来源文件: ${r.source_name}（Schema v${r.schema_version}）`;
+    $("demoTag").hidden = !state.isDemo;
+    const counts = { error: 0, warning: 0, info: 0 };
+    r.issues.forEach((it) => { counts[it.severity]++; });
+    const statItems = [
+      ["问题总数", r.issues.length],
+      ["错误 (error)", counts.error],
+      ["警告 (warning)", counts.warning],
+      ["提示 (info)", counts.info]
+    ];
+    $("stats").replaceChildren(...statItems.map(([k, v]) => {
+      const box = el("div", "stat");
+      box.append(el("span", "muted", k), el("b", "", String(v)));
+      return box;
+    }));
+    const entries = Object.entries(r.entity_counts);
+    $("entities").replaceChildren(
+      ...(entries.length ? entries.map(([k, v]) => el("span", "chip", `${k}: ${v}`)) : [el("span", "muted", "无实体计数信息")])
+    );
+    renderIssues();
+  }
+
+  function loadRaw(raw, isDemo = false) {
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) {
+      state = { report: null, isDemo: false };
+      renderReport();
+      setStatus(`JSON 解析失败: ${e.message}`, "err");
+      return;
+    }
+    const err = validateReport(parsed);
+    if (err) {
+      state = { report: null, isDemo: false };
+      renderReport();
+      setStatus(`报告格式校验失败: ${err}`, "err");
+      return;
+    }
+    state = { report: parsed, isDemo };
+    setStatus(isDemo ? "已加载合成示例数据（仅用于界面演示，非真实 DXF 解析结果）。" : `已成功加载本地报告：${parsed.source_name}`, isDemo ? "demo" : "");
+    renderReport();
+  }
+
+  $("loadBtn").addEventListener("click", () => loadRaw($("jsonInput").value, false));
+  $("demoBtn").addEventListener("click", () => {
+    const text = JSON.stringify(DEMO_REPORT, null, 2);
+    $("jsonInput").value = text;
+    loadRaw(text, true);
+  });
+  $("clearBtn").addEventListener("click", () => {
+    $("jsonInput").value = "";
+    $("fileInput").value = "";
+    $("searchInput").value = "";
+    $("sevFilter").value = "all";
+    state = { report: null, isDemo: false };
+    renderReport();
+    setStatus("已清空。请粘贴 JSON、选择本地文件或加载合成示例数据。");
+  });
+  $("fileInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { $("jsonInput").value = String(reader.result || ""); loadRaw($("jsonInput").value, false); };
+    reader.onerror = () => setStatus("读取本地文件失败。", "err");
+    reader.readAsText(file);
+  });
+  $("searchInput").addEventListener("input", renderIssues);
+  $("sevFilter").addEventListener("change", renderIssues);
+})();
+</script>
+</body>
+</html>
