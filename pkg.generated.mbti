@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn inspect_dxf(String, String, Array[String]) -> DxfReport
+
 pub fn inspect_records(DxfSections, DxfEntities, DxfLayers, Array[String]) -> Array[InspectionIssue]
 
 pub fn parse_entities(DxfSections) -> DxfEntities
@@ -13,6 +15,10 @@ pub fn parse_entities(DxfSections) -> DxfEntities
 pub fn parse_layers(DxfSections) -> DxfLayers
 
 pub fn parse_sections(Tokenized) -> DxfSections
+
+pub fn report_json(DxfReport) -> String
+
+pub fn report_markdown(DxfReport) -> String
 
 pub fn tokenize_dxf(String) -> Tokenized
 
@@ -47,6 +53,14 @@ pub(all) struct DxfLayer {
 pub(all) struct DxfLayers {
   layers : Array[DxfLayer]
   issues : Array[ParseIssue]
+}
+
+#derive(@debug.Debug)
+pub(all) struct DxfReport {
+  source_name : String
+  entity_counts : Map[String, Int32]
+  block_entity_counts : Map[String, Int32]
+  issues : Array[InspectionIssue]
 }
 
 #derive(Eq, @debug.Debug)
