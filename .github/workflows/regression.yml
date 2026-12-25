@@ -1,0 +1,63 @@
+name: DXF Doctor regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MOON_HOME: ${{ runner.temp }}/moonbit
+      MOON_TOOLCHAIN_ROOT: ${{ runner.temp }}/moonbit
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install pinned MoonBit SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='1.0.0-rc3%2B59b6157b9'
+          base='https://cli.moonbitlang.com'
+          downloads="$(mktemp -d)"
+          cd "$downloads"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output moonbit.tar.gz "$base/binaries/$version/moonbit-linux-x86_64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output core.tar.gz "$base/cores/core-$version.tar.gz"
+          # SDK digest from MoonBit's published SHA-256; core digest pinned from
+          # the observed official HTTPS archive (no published checksum available).
+          printf '%s  %s\n' \
+            '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74' moonbit.tar.gz \
+            '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8' core.tar.gz \
+            | sha256sum --check --strict
+          mkdir -p "$MOON_HOME/lib"
+          tar -xzf moonbit.tar.gz -C "$MOON_HOME"
+          tar -xzf core.tar.gz -C "$MOON_HOME/lib"
+          chmod +x "$MOON_HOME"/bin/* "$MOON_HOME/bin/internal/tcc"
+          env -u MOON_HOME -u MOON_TOOLCHAIN_ROOT "$MOON_HOME/bin/moon" -C "$MOON_HOME/lib/core" bundle --warn-list -a --all
+          env -u MOON_HOME -u MOON_TOOLCHAIN_ROOT "$MOON_HOME/bin/moon" -C "$MOON_HOME/lib/core" bundle --warn-list -a --target wasm-gc --quiet
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Verify installed versions
+        shell: bash
+        run: |
+          moon version --all
+          moon version --all | grep -F 'moon 0.1.20261218 (6ec65ea'
+          moon version --all | grep -F 'moonc v1.0.0-rc3+59b6157b9'
+
+      - name: Run MoonBit and CLI regressions
+        shell: bash
+        run: |
+          moon check
+          moon test
+          python3 tests/cli_smoke.py
