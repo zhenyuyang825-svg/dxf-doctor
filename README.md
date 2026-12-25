@@ -1,5 +1,7 @@
 # dxf-doctor
 
+[中文快速上手、架构与验收说明](docs/quickstart-zh.md) | [示例报告 JSON](examples/reports/synthetic-dimensions.json) | [示例报告 Markdown](examples/reports/synthetic-dimensions.md)
+
 DXF 图纸体检工具，使用 MoonBit 开发，参加 MoonBit 黑客松 2026 年 12 月赛。
 
 ## 解决什么问题

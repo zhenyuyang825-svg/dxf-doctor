@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "source_name": "synthetic-dimensions.dxf",
+  "entity_counts": {
+    "DIMENSION": 5
+  },
+  "block_entity_counts": {},
+  "issue_total": 2,
+  "severity_counts": {
+    "info": 0,
+    "error": 0,
+    "warning": 2
+  },
+  "issues": [
+    {
+      "issue_index": 1,
+      "rule_id": "DXF-DIM-001",
+      "severity": "warning",
+      "category": "P2",
+      "message": "Potential duplicate linear/aligned dimension; prior record line 5, handle A",
+      "section": "ENTITIES",
+      "line": 45,
+      "entity_handle": "B",
+      "layer": "CUT",
+      "suggestion": "Review both records manually; intentional redundant annotation is possible.",
+      "location": {
+        "line": 45,
+        "section": "ENTITIES"
+      },
+      "evidence": {
+        "groupCode": null,
+        "rawValue": null
+      },
+      "expected": "Distinct dimension geometry, style and metadata",
+      "actual": "Matched comparable record within absolute component tolerance 0.000001"
+    },
+    {
+      "issue_index": 2,
+      "rule_id": "DXF-DIM-002",
+      "severity": "warning",
+      "category": "P2",
+      "message": "Fewer explicitly observed top-level DIMENSION records than the user-configured minimum",
+      "section": "ENTITIES",
+      "line": 1,
+      "entity_handle": null,
+      "layer": "CUT",
+      "suggestion": "Verify the configured expectation and drawing manually, including blocks and unassigned layers; this count does not prove any particular missing dimension.",
+      "location": {
+        "line": 1,
+        "section": "ENTITIES"
+      },
+      "evidence": {
+        "groupCode": null,
+        "rawValue": null
+      },
+      "expected": "User-configured minimum 6 top-level DIMENSION record(s) on layer CUT",
+      "actual": "Observed 5 explicitly assigned record(s); 0 top-level DIMENSION record(s) have no explicit layer"
+    }
+  ]
+}

@@ -54,6 +54,11 @@ def main():
     expected=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,("DXF-DIM-002",),extra=("--expect-dimensions","cut","6","--expect-dimensions","CUT","7"))
     expectation=[i for i in expected["issues"] if i["rule_id"]=="DXF-DIM-002"]
     check("configured expectation exactly one, counts observed records",len(expectation)==1 and expectation[0]["layer"]=="CUT" and expectation[0]["severity"]=="warning" and "minimum 7" in expectation[0]["expected"] and "Observed 5" in expectation[0]["actual"])
+    sample=ROOT/"examples"/"synthetic-dimensions.dxf"
+    sample_json=run(sample,"--format","json","--expect-dimensions","CUT","6")
+    sample_md=run(sample,"--format","markdown","--expect-dimensions","CUT","6")
+    check("published demo JSON matches real CLI",sample_json.returncode==0 and json.loads(sample_json.stdout)==json.loads((ROOT/"examples"/"reports"/"synthetic-dimensions.json").read_text(encoding="utf-8")))
+    check("published demo Markdown matches real CLI",sample_md.returncode==0 and sample_md.stdout.rstrip("\r\n")==(ROOT/"examples"/"reports"/"synthetic-dimensions.md").read_text(encoding="utf-8").rstrip("\r\n"))
     satisfied=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,extra=("--expect-dimensions","CUT","5"))
     check("satisfied expectation produces no missing warning",all(i["rule_id"]!="DXF-DIM-002" for i in satisfied["issues"]))
     zero=reports(example,0,("DXF-DIM-002",),extra=("--expect-dimensions","CUT","1"))
