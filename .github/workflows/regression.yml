@@ -13,9 +13,6 @@ jobs:
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      MOON_HOME: ${{ runner.temp }}/moonbit
-      MOON_TOOLCHAIN_ROOT: ${{ runner.temp }}/moonbit
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -26,6 +23,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export MOON_HOME="$RUNNER_TEMP/moonbit"
+          export MOON_TOOLCHAIN_ROOT="$MOON_HOME"
           version='1.0.0-rc3%2B59b6157b9'
           base='https://cli.moonbitlang.com'
           downloads="$(mktemp -d)"
@@ -47,6 +46,7 @@ jobs:
           env -u MOON_HOME -u MOON_TOOLCHAIN_ROOT "$MOON_HOME/bin/moon" -C "$MOON_HOME/lib/core" bundle --warn-list -a --all
           env -u MOON_HOME -u MOON_TOOLCHAIN_ROOT "$MOON_HOME/bin/moon" -C "$MOON_HOME/lib/core" bundle --warn-list -a --target wasm-gc --quiet
           echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+          printf 'MOON_HOME=%s\nMOON_TOOLCHAIN_ROOT=%s\n' "$MOON_HOME" "$MOON_TOOLCHAIN_ROOT" >> "$GITHUB_ENV"
 
       - name: Verify installed versions
         shell: bash
