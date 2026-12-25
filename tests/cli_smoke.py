@@ -73,9 +73,32 @@ def main():
         check("lineweight evidence",[(i["line"],i["evidence"]["rawValue"]) for i in data["issues"]]==[(11,"37"),(13,"25.5")])
         binary=tmp/"binary.dxf"
         binary.write_bytes(b"AutoCAD Binary DXF\r\n\x1a\x00")
-        reports(binary,1,("BINARY_DXF",))
+        b=reports(binary,1,("BINARY_DXF",))
+        check("binary DXF does not infer missing text EOF",[i["rule_id"] for i in b["issues"]]==["BINARY_DXF"])
         missing=run(tmp/"not-found.dxf")
         check("missing file exit 2",missing.returncode==2 and not missing.stdout.strip() and "Could not read" in missing.stderr)
+    # Independent DeepSeek review: comments, binary-only diagnostic, Unicode uncertainty.
+    with tempfile.TemporaryDirectory(prefix="dxf-doctor-review-") as directory:
+        root=Path(directory)
+        comment=root/"comment.dxf"
+        comment.write_text("0\nSECTION\n999\nnote\n999\nsecond note\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n999\ntrailing comment\n",encoding="utf-8")
+        d=reports(comment,0)
+        check("comments before section name and after EOF are ignored",d["issue_total"]==0)
+        comment.write_text("0\nSECTION\n999\nnote\n0\nENDSEC\n0\nEOF\n",encoding="utf-8")
+        reports(comment,1,("MISSING_SECTION_NAME",))
+        comment.write_text("0\nEOF\n999\nnote\n0\nLINE\n",encoding="utf-8")
+        d=reports(comment,1,("DATA_AFTER_EOF",))
+        check("trailing actual data retains line after comment",[(i["rule_id"],i["line"]) for i in d["issues"]]==[("DATA_AFTER_EOF",5)])
+        unicode=root/"unicode.dxf"
+        unicode.write_text("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\n\u00c4\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n\u00e4\n0\nENDSEC\n0\nEOF\n",encoding="utf-8")
+        d=reports(unicode,0,extra=("--layer-prefix","\u00e4"))
+        check("Unicode name does not imply unused or prefix violation",d["issue_total"]==0)
+        unicode.write_text("0\nSECTION\n2\nENTITIES\n0\nDIMENSION\n8\n\u00e4\n0\nENDSEC\n0\nEOF\n",encoding="utf-8")
+        d=reports(unicode,0,extra=("--expect-dimensions","\u00c4","1"))
+        check("uncertain Unicode count is information only",[(i["rule_id"],i["severity"]) for i in d["issues"]]==[("DXF-DIM-002","info")])
+        d=reports(unicode,0,extra=("--expect-dimensions","\u00e4","1"))
+        check("exact Unicode spelling contributes to observed count",d["issue_total"]==0)
+
     check("help exit 0",run("--help").returncode==0)
     check("absent input exit 2",run().returncode==2)
     check("bad format exit 2",run(example,"--format","xml").returncode==2)

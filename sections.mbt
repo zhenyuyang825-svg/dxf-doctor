@@ -85,11 +85,32 @@ fn normalize_keyword(s : String) -> String {
 }
 
 ///|
+// MoonBit's core casing only covers ASCII. Keep uncertain Unicode names out
+// of unmatched-name heuristics instead of claiming AutoCAD collation.
+fn contains_non_ascii(s : String) -> Bool {
+  for ch in s {
+    if ch.to_int() > 127 {
+      return true
+    }
+  }
+  false
+}
+
+///|
 pub fn parse_sections(input : Tokenized) -> DxfSections {
   let sections : Array[DxfSection] = []
   let issues : Array[ParseIssue] = []
   for issue in input.issues {
     issues.push(issue)
+  }
+  // The tokenizer deliberately did not tokenize a recognized binary DXF.
+  // Do not infer missing text-format structure from an unsupported format.
+  if input.pairs.is_empty() {
+    for issue in input.issues {
+      if issue.code == "BINARY_DXF" {
+        return { sections, issues, }
+      }
+    }
   }
   let pairs = input.pairs
   let len = pairs.length()
@@ -113,8 +134,12 @@ pub fn parse_sections(input : Tokenized) -> DxfSections {
           }
           None => ()
         }
-        if i + 1 < len && pairs[i + 1].code == 2 {
-          let raw_name = trim_ascii(pairs[i + 1].value)
+        let mut name_index = i + 1
+        while name_index < len && pairs[name_index].code == 999 {
+          name_index += 1
+        }
+        if name_index < len && pairs[name_index].code == 2 {
+          let raw_name = trim_ascii(pairs[name_index].value)
           let key = normalize_keyword(raw_name)
           let name = match key {
             "HEADER"
@@ -130,12 +155,12 @@ pub fn parse_sections(input : Tokenized) -> DxfSections {
           if name == "" {
             issues.push({
               code: "MISSING_SECTION_NAME",
-              line: pairs[i + 1].line,
+              line: pairs[name_index].line,
               message: "Blank section name",
             })
           }
           current = Some({ name, line: pair.line, groups: [], })
-          i += 2
+          i = name_index + 1
         } else {
           issues.push({
             code: "MISSING_SECTION_NAME",
@@ -176,6 +201,9 @@ pub fn parse_sections(input : Tokenized) -> DxfSections {
         }
         saw_eof = true
         i += 1
+        while i < len && pairs[i].code == 999 {
+          i += 1
+        }
         if i < len {
           issues.push({
             code: "DATA_AFTER_EOF",
@@ -354,4 +382,20 @@ test "synthetic drawing keeps all four sections and both entity records" {
   assert_eq(entities.length(), 2)
   assert_eq(entities[0].value, "LINE")
   assert_eq(entities[1].value, "CIRCLE")
+}
+
+///|
+test "comments between SECTION and group 2 and after EOF preserve real lines" {
+  let r = parse_sections(tokenize_dxf("0\nSECTION\n999\nnote\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n999\ntrailing\n"))
+  assert_eq(r.issues.length(), 0)
+  assert_eq(r.sections[0].name, "ENTITIES")
+  assert_eq(r.sections[0].line, 1)
+}
+
+///|
+test "unsupported binary DXF reports only its format issue" {
+  let r = parse_sections(tokenize_dxf("AutoCAD Binary DXF\r\n\u{1a}\u{00}"))
+  assert_eq(r.sections.length(), 0)
+  assert_eq(r.issues.length(), 1)
+  assert_eq(r.issues[0].code, "BINARY_DXF")
 }

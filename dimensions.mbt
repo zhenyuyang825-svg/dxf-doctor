@@ -411,11 +411,16 @@ pub fn inspect_dimension_expectations(
     let minimum = minima.get_or_default(key, 0)
     let observed = counts.get_or_default(key, 0)
     if observed < minimum {
+      let uncertain = contains_non_ascii(key)
       issues.push({
         rule_id: "DXF-DIM-002",
-        severity: "warning",
+        severity: if uncertain { "info" } else { "warning" },
         category: "P2",
-        message: "Fewer explicitly observed top-level DIMENSION records than the user-configured minimum",
+        message: if uncertain {
+          "Observed count below the configured minimum; Unicode layer-name case matching is incomplete"
+        } else {
+          "Fewer explicitly observed top-level DIMENSION records than the user-configured minimum"
+        },
         section: "ENTITIES",
         line,
         entity_handle: None,
@@ -424,7 +429,11 @@ pub fn inspect_dimension_expectations(
         raw_value: None,
         expected: "User-configured minimum \{minimum} top-level DIMENSION record(s) on layer \{key}",
         actual: "Observed \{observed} explicitly assigned record(s); \{unassigned} top-level DIMENSION record(s) have no explicit layer",
-        suggestion: "Verify the configured expectation and drawing manually, including blocks and unassigned layers; this count does not prove any particular missing dimension.",
+        suggestion: if uncertain {
+          "Verify Unicode layer-name equivalence and the count in CAD; only exact non-ASCII characters and ASCII letter case were matched."
+        } else {
+          "Verify the configured expectation and drawing manually, including blocks and unassigned layers; this count does not prove any particular missing dimension."
+        },
       })
     }
   }

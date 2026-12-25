@@ -309,7 +309,8 @@ pub fn inspect_records(
         None => ()
         Some(raw_name) => {
           let key = normalize_keyword(raw_name)
-          if key == "" || key == "0" || key == "DEFPOINTS" {
+          if key == "" || key == "0" || key == "DEFPOINTS" ||
+            contains_non_ascii(raw_name) {
             continue
           }
           if contains_pipe(raw_name) {
@@ -710,7 +711,11 @@ pub fn inspect_layer_prefixes(
 ) -> Array[InspectionIssue] {
   let issues : Array[InspectionIssue] = []
   let prefixes : Array[String] = []
+  let mut unicode_prefix = false
   for prefix in allowed_prefixes {
+    if contains_non_ascii(prefix) {
+      unicode_prefix = true
+    }
     let name = normalize_keyword(prefix)
     if name != "" {
       prefixes.push(name)
@@ -756,7 +761,7 @@ pub fn inspect_layer_prefixes(
             break
           }
         }
-        if !matched {
+        if !matched && !unicode_prefix && !contains_non_ascii(raw_name) {
           let name_pair = find_group_pair(layer.groups, 2)
           let pair_line = match name_pair {
             Some(p) => p.line
