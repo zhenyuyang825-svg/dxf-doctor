@@ -64,7 +64,7 @@ moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format markdow
 moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --allow-layer NOT_USED
 ```
 
-可打开 `web/report-viewer.html` 导入生成的 `report.json`。示例图纸预期有 LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info；无 error。CLI 退出码：0（无 error，包括有 warning/info）、1（发现 error）、2（参数或文件读取失败）。二进制 DXF 暂不支持；重复/缺失尺寸、配置化命名规则尚未完成，块内记录计数不是展开后的渲染数量。
+可打开 `web/report-viewer.html` 导入生成的 `report.json`。示例图纸预期有 LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info；无 error。CLI 退出码：0（无 error，包括有 warning/info）、1（发现 error）、2（参数或文件读取失败）。二进制 DXF 暂不支持；重复尺寸只支持保守的线性/对齐子集；缺失尺寸与配置化命名规则尚未完成，块内记录计数不是展开后的渲染数量。
 
 ### 可复现测试
 
@@ -76,3 +76,6 @@ pwsh -File tests/run-report-viewer-smoke.ps1 -CliReportPath report.json
 ```
 
 CLI 测试使用 Python 标准库、真实 MoonBit CLI和用户贡献的四个 DXF 样本，校验退出码、同源 JSON/Markdown、顺序及数量、原始证据、allowlist、输入不变与二进制兼容限制；可选 Chrome 测试读取实际生成的合成报告，默认 Chrome 路径可用 `-ChromePath` 指定。Dot 实测核心 42/42、CLI 64/64、Chrome 13/13。
+## Conservative duplicate dimension inspection
+
+`DXF-DIM-001` is a **potential duplicate**, not a proof. It compares only complete top-level linear/aligned DIMENSION records, within the same model/paper layout, matching explicit layer, style, text and other record metadata, with per-component absolute tolerance `0.000001` drawing units. Required reference/text/definition points and measurement must be finite; missing/ambiguous fields, XDATA/overrides, unsupported dimension types, and block-definition records are skipped, because block identity and design intent aren't reconstructed. The comparison limit is 1000 eligible records; a limit finding is informational. No automatic deletion or claim of missing dimensions. [Autodesk common dimension group codes](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-EDD54EAC-A339-4EBA-AEA6-EC8066505E2B.htm), [aligned](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-7A123D5D-AC98-4A9A-A8CF-1A7EF5030418.htm), [linear/rotated](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-F0004556-493C-48D5-8619-61D6ADF05C04.htm). `examples/synthetic-dimensions.dxf` contains five records; only the near-identical complete same-layout record B is reported. Kai provided the independent test-design suggestion via the shared blackboard; Dot implemented the limited rule and ran actual MoonBit/CLI tests (44/44 and 72/72).

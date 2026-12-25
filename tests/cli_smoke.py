@@ -41,6 +41,8 @@ def main():
     check("synthetic counts and unused candidate",d["entity_counts"]=={"LINE":1,"CIRCLE":1} and [(i["layer"],i["severity"]) for i in d["issues"]]==[("NOT_USED","info")])
     d=reports(example,0,extra=("--allow-layer","not_used"))
     check("allowlist suppresses candidate",d["issue_total"]==0)
+    dims=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,("DXF-DIM-001",))
+    check("only near-identical complete same-layout dimension flagged",dims["entity_counts"].get("DIMENSION")==5 and [(i["rule_id"],i["entity_handle"],i["severity"]) for i in dims["issues"]]==[("DXF-DIM-001","B","warning")])
     with tempfile.TemporaryDirectory(prefix="dxf-doctor-cli-") as tmp:
         tmp=Path(tmp)
         bad=tmp/"bad weights.dxf"

@@ -71,6 +71,13 @@ pub fn inspect_dxf(
     }
   }
   let semantic = inspect_records(sections, entities, layers, layer_allowlist)
+  if sections.issues.is_empty() &&
+    entities.issues.is_empty() &&
+    layers.issues.is_empty() {
+    for issue in inspect_duplicate_dimensions(entities, 0.000001) {
+      semantic.push(issue)
+    }
+  }
   for issue in semantic {
     issues.push(issue)
   }

@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn inspect_duplicate_dimensions(DxfEntities, Double) -> Array[InspectionIssue]
+
 pub fn inspect_dxf(String, String, Array[String]) -> DxfReport
 
 pub fn inspect_records(DxfSections, DxfEntities, DxfLayers, Array[String]) -> Array[InspectionIssue]
@@ -99,6 +101,9 @@ pub(all) struct InspectionIssue {
   actual : String
   suggestion : String
 }
+
+#derive(@debug.Debug)
+type LinearDimensionSignature
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ParseIssue {
