@@ -8,18 +8,15 @@ pub(all) struct DxfReport {
 }
 
 ///|
-fn issue_section(sections : DxfSections, line : Int32) -> String {
+fn diagnostic_section_index(sections : DxfSections) -> Map[Int32, String] {
+  let result : Map[Int32, String] = Map([])
   for sec in sections.sections {
-    if sec.line == line {
-      return sec.name
-    }
+    result[sec.line] = sec.name
     for pair in sec.groups {
-      if pair.line == line {
-        return sec.name
-      }
+      result[pair.line] = sec.name
     }
   }
-  "UNKNOWN"
+  result
 }
 
 ///|
@@ -81,6 +78,13 @@ pub fn inspect_dxf_with_expectations(
     target[entity.kind] = target.get_or_default(entity.kind, 0) + 1
   }
   let issues : Array[InspectionIssue] = []
+  let locations : Map[Int32, String] = if sections.issues.is_empty() &&
+    entities.issues.is_empty() &&
+    layers.issues.is_empty() {
+    Map([])
+  } else {
+    diagnostic_section_index(sections)
+  }
   let seen : Map[String, Bool] = Map([])
   for chain in [sections.issues, entities.issues, layers.issues] {
     for item in chain {
@@ -94,7 +98,7 @@ pub fn inspect_dxf_with_expectations(
         severity: "error",
         category: "P0",
         message: item.message,
-        section: issue_section(sections, item.line),
+        section: locations.get_or_default(item.line, "UNKNOWN"),
         line: item.line,
         entity_handle: None,
         layer: None,
@@ -368,4 +372,21 @@ test "native JSON roundtrip keeps evidence, order, counts and source string" {
   assert_true(
     report_markdown(r).contains("Issues: 2 | error: 1 | warning: 1 | info: 0"),
   )
+}
+
+///|
+test "many diagnostics retain exact source section and unique line" {
+  let b = StringBuilder()
+  b.write_string("0\nSECTION\n2\nENTITIES\n")
+  for i = 0; i < 1000; i = i + 1 {
+    b.write_string("0\nLINE\n5\nA\n5\nB\n")
+  }
+  b.write_string("0\nENDSEC\n0\nEOF\n")
+  let r = inspect_dxf("many.dxf", b.to_string(), [])
+  assert_eq(r.issues.length(), 1000)
+  for i, issue in r.issues {
+    assert_eq(issue.section, "ENTITIES")
+    assert_eq(issue.line, 9 + i * 6)
+    assert_eq(issue.severity, "error")
+  }
 }

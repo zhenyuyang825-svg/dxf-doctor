@@ -74,6 +74,9 @@ def main():
     check("help exit 0",run("--help").returncode==0)
     check("absent input exit 2",run().returncode==2)
     check("bad format exit 2",run(example,"--format","xml").returncode==2)
+    for args in (("--allow-layer",),("--allow-layer",""),("--allow-layer"," "),("--allow-layer","--bogus"),("--allow-layer","--help")):
+        result=run(example,*args)
+        check("missing or option-shaped allowance "+repr(args),result.returncode==2 and not result.stdout.strip() and "Missing --allow-layer" in result.stderr)
     check("missing prefix exit 2",run(example,"--layer-prefix").returncode==2)
     check("blank prefix exit 2",run(example,"--layer-prefix"," ").returncode==2)
     check("next flag not prefix",run(example,"--layer-prefix","--format","json").returncode==2)

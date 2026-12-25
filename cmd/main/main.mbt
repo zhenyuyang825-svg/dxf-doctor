@@ -56,7 +56,9 @@ async fn main {
       }
       i += 2
     } else if !positional_only && arg == "--allow-layer" {
-      if i + 1 >= args.length() || args[i + 1] == "" {
+      if i + 1 >= args.length() ||
+        args[i + 1].trim().to_owned() == "" ||
+        args[i + 1].has_prefix("--") {
         cli_error("Missing --allow-layer name")
         return
       }
