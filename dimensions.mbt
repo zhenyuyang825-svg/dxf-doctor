@@ -331,3 +331,149 @@ test "custom tolerance changes only comparable dimensions" {
   )
   assert_eq(inspect_duplicate_dimensions(entities, 0.002).length(), 1)
 }
+
+///|
+#derive(Debug, Eq)
+pub(all) struct DimensionExpectation {
+  layer : String
+  min_count : Int32
+}
+
+///|
+pub fn parse_dimension_minimum(raw : String) -> Int32? {
+  match parse_group_code(raw) {
+    Some(n) => if n > 0 { Some(n) } else { None }
+    None => None
+  }
+}
+
+///|
+// Counts explicit, top-level DIMENSION records only. No geometry inference.
+pub fn inspect_dimension_expectations(
+  sections : DxfSections,
+  entities : DxfEntities,
+  expectations : Array[DimensionExpectation],
+) -> Array[InspectionIssue] {
+  let issues : Array[InspectionIssue] = []
+  if expectations.is_empty() ||
+    !sections.issues.is_empty() ||
+    !entities.issues.is_empty() {
+    return issues
+  }
+  let mut origin : Int32? = None
+  for sec in sections.sections {
+    if normalize_keyword(sec.name) == "ENTITIES" {
+      origin = Some(sec.line)
+      break
+    }
+  }
+  let line = match origin {
+    Some(n) => n
+    // No reliable location for an ENTITIES-based report.
+    None => return issues
+  }
+  let counts : Map[String, Int32] = Map([])
+  let mut unassigned = 0
+  for entity in entities.entities {
+    if entity.in_block || entity.kind != "DIMENSION" {
+      continue
+    }
+    match entity.layer {
+      None => unassigned += 1
+      Some(name) => {
+        let key = normalize_keyword(name)
+        if key == "" {
+          unassigned += 1
+        } else {
+          counts[key] = counts.get_or_default(key, 0) + 1
+        }
+      }
+    }
+  }
+  // Repeat flags may give different minima for a layer: use the strongest once,
+  // in first occurrence order.
+  let minima : Map[String, Int32] = Map([])
+  let order : Array[String] = []
+  for e in expectations {
+    let key = normalize_keyword(e.layer)
+    if key == "" || e.min_count <= 0 {
+      continue
+    }
+    match minima.get(key) {
+      None => {
+        minima[key] = e.min_count
+        order.push(key)
+      }
+      Some(prior) => if e.min_count > prior { minima[key] = e.min_count }
+    }
+  }
+  for key in order {
+    let minimum = minima.get_or_default(key, 0)
+    let observed = counts.get_or_default(key, 0)
+    if observed < minimum {
+      issues.push({
+        rule_id: "DXF-DIM-002",
+        severity: "warning",
+        category: "P2",
+        message: "Fewer explicitly observed top-level DIMENSION records than the user-configured minimum",
+        section: "ENTITIES",
+        line,
+        entity_handle: None,
+        layer: Some(key),
+        group_code: None,
+        raw_value: None,
+        expected: "User-configured minimum \{minimum} top-level DIMENSION record(s) on layer \{key}",
+        actual: "Observed \{observed} explicitly assigned record(s); \{unassigned} top-level DIMENSION record(s) have no explicit layer",
+        suggestion: "Verify the configured expectation and drawing manually, including blocks and unassigned layers; this count does not prove any particular missing dimension.",
+      })
+    }
+  }
+  issues
+}
+
+///|
+test "dimension count expectation uses explicit layer, excludes blocks, consolidates minimum" {
+  let a = dim_fixture("A", "10", "0", "0", "Model", 1)
+  let b = { ..a, layer: Some("cut"), handle: Some("B"), }
+  let c = { ..a, layer: Some("OTHER"), handle: Some("C"), }
+  let d = { ..a, layer: Some("CUT"), in_block: true, handle: Some("D"), }
+  let e = { ..a, layer: None, handle: Some("E"), }
+  let sections : DxfSections = {
+    sections: [{ name: "ENTITIES", line: 1, groups: [], }],
+    issues: [],
+  }
+  let entities : DxfEntities = { entities: [a, b, c, d, e], issues: [], }
+  assert_eq(inspect_dimension_expectations(sections, entities, []).length(), 0)
+  assert_eq(
+    inspect_dimension_expectations(sections, entities, [
+      { layer: "cut", min_count: 2, },
+    ]).length(),
+    0,
+  )
+  let issues = inspect_dimension_expectations(sections, entities, [
+    { layer: "CUT", min_count: 3, },
+    { layer: "cut", min_count: 4, },
+    { layer: "OTHER", min_count: 1, },
+  ])
+  assert_eq(issues.length(), 1)
+  assert_eq(issues[0].rule_id, "DXF-DIM-002")
+  assert_eq(issues[0].layer, Some("CUT"))
+  assert_eq(issues[0].line, 1)
+  assert_eq(
+    issues[0].actual,
+    "Observed 2 explicitly assigned record(s); 1 top-level DIMENSION record(s) have no explicit layer",
+  )
+  assert_eq(
+    issues[0].expected,
+    "User-configured minimum 4 top-level DIMENSION record(s) on layer CUT",
+  )
+}
+
+///|
+test "dimension expectation minimum accepts positive integers only" {
+  assert_eq(parse_dimension_minimum("2"), Some(2))
+  assert_eq(parse_dimension_minimum("2147483647"), Some(2147483647))
+  for value in ["0", "-1", "1.5", "2147483648", "NaN", ""] {
+    assert_eq(parse_dimension_minimum(value), None)
+  }
+}

@@ -17,7 +17,7 @@ fn basename(path : String) -> String {
 }
 
 ///|
-let usage : String = "Usage: dxf-doctor <file.dxf> [--format json|markdown] [--allow-layer NAME ...] [--layer-prefix PREFIX ...] [--dimension-tolerance VALUE]\nRead-only ASCII DXF inspection. Output to stdout; errors to stderr. Exit 0 no error findings, 1 inspection errors, 2 usage or I/O failure.\n"
+let usage : String = "Usage: dxf-doctor <file.dxf> [--format json|markdown] [--allow-layer NAME ...] [--layer-prefix PREFIX ...] [--dimension-tolerance VALUE] [--expect-dimensions LAYER MIN ...]\nRead-only ASCII DXF inspection. Output to stdout; errors to stderr. Exit 0 no error findings, 1 inspection errors, 2 usage or I/O failure.\n"
 
 ///|
 async fn cli_error(message : String) -> Unit {
@@ -32,6 +32,7 @@ async fn main {
   let mut format = "json"
   let allowlist : Array[String] = []
   let layer_prefixes : Array[String] = []
+  let dimension_expectations : Array[@lib.DimensionExpectation] = []
   let mut dimension_tolerance = @lib.default_dimension_tolerance
   let mut i = 1
   let mut positional_only = false
@@ -85,6 +86,24 @@ async fn main {
         Some(v) => dimension_tolerance = v
       }
       i += 2
+    } else if !positional_only && arg == "--expect-dimensions" {
+      if i + 2 >= args.length() ||
+        args[i + 1].trim().to_owned() == "" ||
+        args[i + 1].has_prefix("--") {
+        cli_error("Usage: --expect-dimensions LAYER MIN")
+        return
+      }
+      match @lib.parse_dimension_minimum(args[i + 2]) {
+        None => {
+          cli_error(
+            "Invalid --expect-dimensions minimum: must be a positive integer",
+          )
+          return
+        }
+        Some(n) =>
+          dimension_expectations.push({ layer: args[i + 1], min_count: n, })
+      }
+      i += 3
     } else if !positional_only && arg.has_prefix("-") {
       cli_error("Unknown argument: " + arg)
       return
@@ -104,12 +123,13 @@ async fn main {
     Some(path) =>
       try {
         let text = @fs.read_text(path)
-        let report = @lib.inspect_dxf_with_options(
+        let report = @lib.inspect_dxf_with_expectations(
           basename(path),
           text,
           allowlist,
           layer_prefixes,
           dimension_tolerance,
+          dimension_expectations,
         )
         let result = if format == "json" {
           @lib.report_json(report)

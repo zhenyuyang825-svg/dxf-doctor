@@ -92,3 +92,15 @@ moon run --target wasm cmd/main -- examples/synthetic-dimensions.dxf --dimension
 ```
 
 Antigravity provided a read-only implementation plan; Dot integrated the opt-in rules and verified compatibility with existing reports. Tests: MoonBit 47/47, actual CLI 116/116, Chrome viewer 13/13.
+
+## User-declared dimension expectations
+
+Opt in with `--expect-dimensions LAYER MIN` (repeatable; positive integer minimum). For example:
+
+```powershell
+moon run --target wasm cmd/main -- examples/synthetic-dimensions.dxf --expect-dimensions CUT 6
+```
+
+This checks the **number of explicitly assigned, top-level DIMENSION records** on the named layer, without inferring drawing intent. The sample has five CUT records and reports DXF-DIM-002 as a P2 warning when six are requested. Counts span model and paper space, exclude block definitions and unassigned layers, and do not certify geometry correctness, semantic uniqueness, or whether annotation is required at any particular location. The report identifies the ENTITIES section, the user-declared minimum, observed count and unassigned record count. Repeated expectations for the same case-insensitive layer use the largest minimum. Malformed input or absent ENTITIES skips this check. With no flag there are no expectation warnings. The drawing is never edited.
+
+MoonBit 49/49 and actual CLI 155/155 passed.

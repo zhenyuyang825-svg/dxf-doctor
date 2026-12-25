@@ -45,6 +45,25 @@ pub fn inspect_dxf_with_options(
   layer_prefixes : Array[String],
   dimension_tolerance : Double,
 ) -> DxfReport {
+  inspect_dxf_with_expectations(
+    source_name,
+    text,
+    layer_allowlist,
+    layer_prefixes,
+    dimension_tolerance,
+    [],
+  )
+}
+
+///|
+pub fn inspect_dxf_with_expectations(
+  source_name : String,
+  text : String,
+  layer_allowlist : Array[String],
+  layer_prefixes : Array[String],
+  dimension_tolerance : Double,
+  dimension_expectations : Array[DimensionExpectation],
+) -> DxfReport {
   let sections = parse_sections(tokenize_dxf(text))
   let entities = parse_entities(sections)
   let layers = parse_layers(sections)
@@ -95,6 +114,12 @@ pub fn inspect_dxf_with_options(
       semantic.push(issue)
     }
     for issue in inspect_duplicate_dimensions(entities, dimension_tolerance) {
+      semantic.push(issue)
+    }
+    for
+      issue in inspect_dimension_expectations(
+        sections, entities, dimension_expectations,
+      ) {
       semantic.push(issue)
     }
   }

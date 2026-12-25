@@ -24,7 +24,7 @@
  if(typeof window.__cliReportText === 'string'){
    click('clearBtn');const report=JSON.parse(window.__cliReportText);const data=new DataTransfer();data.items.add(new File([window.__cliReportText],'generated-report.json',{type:'application/json'}));$('fileInput').files=data.files;$('fileInput').dispatchEvent(new Event('change'));
    await waitFor(()=>!$('reportSection').hidden&&$('sourceLabel').textContent.includes(report.source_name));
-   check('actual MoonBit CLI report imported',!$('reportSection').hidden&&$('sourceLabel').textContent.includes(report.source_name)&&$('issueList').children.length===report.issues.length&&$('issueList').textContent.includes('DXF-LAYER-002')&&$('issueList').textContent.includes('NOT_USED'));
+   check('actual MoonBit CLI report imported',!$('reportSection').hidden&&$('sourceLabel').textContent.includes(report.source_name)&&$('issueList').children.length===report.issues.length&&report.issues.every(i=>$('issueList').textContent.includes(i.rule_id)&&(!i.layer||$('issueList').textContent.includes(i.layer))));
  }
  const out=document.createElement('pre');out.id='TEST-RESULT';out.textContent=JSON.stringify({passed:checks.filter(x=>x.pass).length,total:checks.length,checks});document.body.append(out);
  document.title=checks.every(x=>x.pass)?'PASS':'FAIL';

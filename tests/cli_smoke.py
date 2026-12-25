@@ -51,6 +51,15 @@ def main():
     check("allow-layer exempts from both rules",exempt["issue_total"]==0)
     multi=reports(example,0,extra=("--layer-prefix","cut","--layer-prefix","not_"))
     check("multiple case-insensitive prefixes match",all(i["rule_id"]!="DXF-LAYER-003" for i in multi["issues"]))
+    expected=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,("DXF-DIM-002",),extra=("--expect-dimensions","cut","6","--expect-dimensions","CUT","7"))
+    expectation=[i for i in expected["issues"] if i["rule_id"]=="DXF-DIM-002"]
+    check("configured expectation exactly one, counts observed records",len(expectation)==1 and expectation[0]["layer"]=="CUT" and expectation[0]["severity"]=="warning" and "minimum 7" in expectation[0]["expected"] and "Observed 5" in expectation[0]["actual"])
+    satisfied=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,extra=("--expect-dimensions","CUT","5"))
+    check("satisfied expectation produces no missing warning",all(i["rule_id"]!="DXF-DIM-002" for i in satisfied["issues"]))
+    zero=reports(example,0,("DXF-DIM-002",),extra=("--expect-dimensions","CUT","1"))
+    check("no dimensions on explicitly required layer",any(i["rule_id"]=="DXF-DIM-002" and "Observed 0" in i["actual"] for i in zero["issues"]))
+    malformed=reports(fixtures/"truncated.dxf",1,extra=("--expect-dimensions","CUT","1"))
+    check("malformed drawing does not infer missing dimensions",all(i["rule_id"]!="DXF-DIM-002" for i in malformed["issues"]))
     with tempfile.TemporaryDirectory(prefix="dxf-doctor-cli-") as tmp:
         tmp=Path(tmp)
         bad=tmp/"bad weights.dxf"
@@ -71,6 +80,8 @@ def main():
     check("missing tolerance exit 2",run(example,"--dimension-tolerance").returncode==2)
     for invalid in ("0","-0.1","NaN","Infinity","abc","1e999","1e-999",""):
         check("invalid tolerance rejected: "+repr(invalid),run(example,"--dimension-tolerance",invalid).returncode==2)
+    for args in (("--expect-dimensions",),("--expect-dimensions","CUT"),("--expect-dimensions"," ","2"),("--expect-dimensions","CUT","0"),("--expect-dimensions","CUT","-1"),("--expect-dimensions","CUT","1.5"),("--expect-dimensions","CUT","2147483648")):
+        check("invalid dimension expectation "+repr(args),run(example,*args).returncode==2)
     print(f"CLI smoke: {len(checks)}/{len(checks)} passed")
 
 if __name__=="__main__":

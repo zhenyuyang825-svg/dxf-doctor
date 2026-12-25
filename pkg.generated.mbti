@@ -8,15 +8,21 @@ import {
 // Values
 pub let default_dimension_tolerance : Double
 
+pub fn inspect_dimension_expectations(DxfSections, DxfEntities, Array[DimensionExpectation]) -> Array[InspectionIssue]
+
 pub fn inspect_duplicate_dimensions(DxfEntities, Double) -> Array[InspectionIssue]
 
 pub fn inspect_dxf(String, String, Array[String]) -> DxfReport
+
+pub fn inspect_dxf_with_expectations(String, String, Array[String], Array[String], Double, Array[DimensionExpectation]) -> DxfReport
 
 pub fn inspect_dxf_with_options(String, String, Array[String], Array[String], Double) -> DxfReport
 
 pub fn inspect_layer_prefixes(DxfLayers, Array[String], Array[String]) -> Array[InspectionIssue]
 
 pub fn inspect_records(DxfSections, DxfEntities, DxfLayers, Array[String]) -> Array[InspectionIssue]
+
+pub fn parse_dimension_minimum(String) -> Int32?
 
 pub fn parse_entities(DxfSections) -> DxfEntities
 
@@ -35,6 +41,12 @@ pub fn tokenize_dxf(String) -> Tokenized
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DimensionExpectation {
+  layer : String
+  min_count : Int32
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct DxfEntities {
   entities : Array[DxfEntity]
