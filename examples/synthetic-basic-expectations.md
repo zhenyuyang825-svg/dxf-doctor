@@ -1,0 +1,3 @@
+# Synthetic fixture (inspection only)
+
+This hand-authored minimal ASCII DXF exercises lexical/structural parsing, not a conformance certificate for all CAD software. Section order HEADER, TABLES, BLOCKS, ENTITIES. Three declared layers: 0, CUT, NOT_USED. Two ENTITIES records: LINE(handle 20, CUT), CIRCLE(handle 21, 0). CUT and 0 are used, NOT_USED is a candidate for unused-layer warning. Empty BLOCKS present. All explicit lineweights are legal (-3 Default, -1 ByLayer, 25). No geometry or dimension completion assumption. No private drawings or external artifacts.

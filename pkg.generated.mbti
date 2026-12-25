@@ -1,0 +1,51 @@
+// Generated file, DON'T EDIT IT
+package "zhenyuyang825-svg/dxf-doctor"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_sections(Tokenized) -> DxfSections
+
+pub fn tokenize_dxf(String) -> Tokenized
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DxfSection {
+  name : String
+  line : Int32
+  groups : Array[GroupPair]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DxfSections {
+  sections : Array[DxfSection]
+  issues : Array[ParseIssue]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GroupPair {
+  code : Int32
+  value : String
+  line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseIssue {
+  code : String
+  line : Int32
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Tokenized {
+  pairs : Array[GroupPair]
+  issues : Array[ParseIssue]
+}
+
+// Type aliases
+
+// Traits

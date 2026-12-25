@@ -38,3 +38,7 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Structure parser and synthetic example
+
+`parse_sections(tokenize_dxf(text))` preserves section contents and source line numbers, recognizes standard section names, and reports malformed nesting, blank names, missing terminators, stray data and missing/extra EOF markers. Unknown sections and optional section omissions are not errors. `examples/synthetic-basic.dxf` is a deliberately small synthetic test drawing; its expected results are documented alongside it. No private user drawing is included. Entity and layer semantics are not yet implemented. Antigravity provided a draft independently reviewed by Dot; eight additional section tests pass (14 total MoonBit tests).
