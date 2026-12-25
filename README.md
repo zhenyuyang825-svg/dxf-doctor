@@ -27,3 +27,10 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 - 演示按钮使用明确标记的合成数据，并不代表已完成 DXF 解析；MoonBit 核心尚待实现。
 - Windows Chrome 离线 smoke test：`pwsh -File tests/run-report-viewer-smoke.ps1`（也可指定 -ChromePath）。
 - 该独立模块由 Antigravity 辅助生成，由 Dot 审查与测试；未使用真实用户图纸。
+
+## MoonBit tokenizer (first verified core milestone)
+
+- `tokenize_dxf(String)` reads ASCII group-code/value pairs and reports the original 1-based code line. It preserves blank/whitespace values, supports LF/CRLF and a leading BOM, reports invalid/overflowing group codes and dangling pairs, and rejects the standard binary DXF sentinel.
+- This is a lexical tokenizer only: section/entity parsing, inspection rules, and CLI reports are not yet implemented.
+- Install the official MoonBit SDK (verified locally: `moon 0.1.20261218`), then run `moon check` and `moon test` from the repository root. Six source-level tokenizer tests cover valid data, line endings, invalid/truncated input, binary DXF, signed integer boundaries, and missing terminal newline.
+- Antigravity drafted the tokenizer; Dot reviewed, corrected overflow and compiler compatibility, and independently ran tests. Synthetic examples only.
