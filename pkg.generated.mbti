@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn parse_entities(DxfSections) -> DxfEntities
+
 pub fn parse_sections(Tokenized) -> DxfSections
 
 pub fn tokenize_dxf(String) -> Tokenized
@@ -13,6 +15,22 @@ pub fn tokenize_dxf(String) -> Tokenized
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DxfEntities {
+  entities : Array[DxfEntity]
+  issues : Array[ParseIssue]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DxfEntity {
+  kind : String
+  line : Int32
+  handle : String?
+  layer : String?
+  groups : Array[GroupPair]
+  in_block : Bool
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct DxfSection {
   name : String
