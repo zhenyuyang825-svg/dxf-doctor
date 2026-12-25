@@ -34,3 +34,7 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 - This is a lexical tokenizer only: section/entity parsing, inspection rules, and CLI reports are not yet implemented.
 - Install the official MoonBit SDK (verified locally: `moon 0.1.20261218`), then run `moon check` and `moon test` from the repository root. Six source-level tokenizer tests cover valid data, line endings, invalid/truncated input, binary DXF, signed integer boundaries, and missing terminal newline.
 - Antigravity drafted the tokenizer; Dot reviewed, corrected overflow and compiler compatibility, and independently ran tests. Synthetic examples only.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
