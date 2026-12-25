@@ -28,6 +28,23 @@ pub fn inspect_dxf(
   text : String,
   layer_allowlist : Array[String],
 ) -> DxfReport {
+  inspect_dxf_with_options(
+    source_name,
+    text,
+    layer_allowlist,
+    [],
+    default_dimension_tolerance,
+  )
+}
+
+///|
+pub fn inspect_dxf_with_options(
+  source_name : String,
+  text : String,
+  layer_allowlist : Array[String],
+  layer_prefixes : Array[String],
+  dimension_tolerance : Double,
+) -> DxfReport {
   let sections = parse_sections(tokenize_dxf(text))
   let entities = parse_entities(sections)
   let layers = parse_layers(sections)
@@ -74,7 +91,10 @@ pub fn inspect_dxf(
   if sections.issues.is_empty() &&
     entities.issues.is_empty() &&
     layers.issues.is_empty() {
-    for issue in inspect_duplicate_dimensions(entities, 0.000001) {
+    for issue in inspect_layer_prefixes(layers, layer_prefixes, layer_allowlist) {
+      semantic.push(issue)
+    }
+    for issue in inspect_duplicate_dimensions(entities, dimension_tolerance) {
       semantic.push(issue)
     }
   }

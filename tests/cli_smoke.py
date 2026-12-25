@@ -43,6 +43,14 @@ def main():
     check("allowlist suppresses candidate",d["issue_total"]==0)
     dims=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,("DXF-DIM-001",))
     check("only near-identical complete same-layout dimension flagged",dims["entity_counts"].get("DIMENSION")==5 and [(i["rule_id"],i["entity_handle"],i["severity"]) for i in dims["issues"]]==[("DXF-DIM-001","B","warning")])
+    tight=reports(ROOT/"examples"/"synthetic-dimensions.dxf",0,extra=("--dimension-tolerance","0.0000001"))
+    check("tight tolerance suppresses near duplicate",tight["issue_total"]==0)
+    pref=reports(example,0,("DXF-LAYER-003",),extra=("--layer-prefix","cut"))
+    check("opt-in warning with raw evidence",[(i["layer"],i["severity"],i["evidence"]["rawValue"]) for i in pref["issues"] if i["rule_id"]=="DXF-LAYER-003"]==[("NOT_USED","warning","NOT_USED")])
+    exempt=reports(example,0,extra=("--layer-prefix","CUT","--allow-layer","NOT_USED"))
+    check("allow-layer exempts from both rules",exempt["issue_total"]==0)
+    multi=reports(example,0,extra=("--layer-prefix","cut","--layer-prefix","not_"))
+    check("multiple case-insensitive prefixes match",all(i["rule_id"]!="DXF-LAYER-003" for i in multi["issues"]))
     with tempfile.TemporaryDirectory(prefix="dxf-doctor-cli-") as tmp:
         tmp=Path(tmp)
         bad=tmp/"bad weights.dxf"
@@ -57,6 +65,12 @@ def main():
     check("help exit 0",run("--help").returncode==0)
     check("absent input exit 2",run().returncode==2)
     check("bad format exit 2",run(example,"--format","xml").returncode==2)
+    check("missing prefix exit 2",run(example,"--layer-prefix").returncode==2)
+    check("blank prefix exit 2",run(example,"--layer-prefix"," ").returncode==2)
+    check("next flag not prefix",run(example,"--layer-prefix","--format","json").returncode==2)
+    check("missing tolerance exit 2",run(example,"--dimension-tolerance").returncode==2)
+    for invalid in ("0","-0.1","NaN","Infinity","abc","1e999","1e-999",""):
+        check("invalid tolerance rejected: "+repr(invalid),run(example,"--dimension-tolerance",invalid).returncode==2)
     print(f"CLI smoke: {len(checks)}/{len(checks)} passed")
 
 if __name__=="__main__":

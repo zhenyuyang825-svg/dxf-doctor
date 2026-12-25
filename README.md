@@ -6,7 +6,7 @@ DXF 图纸体检工具，使用 MoonBit 开发，参加 MoonBit 黑客松 2026 �
 
 AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或重复、线宽异常等问题，交付前靠人工逐项检查费时且易漏。dxf-doctor 解析 DXF 文件，自动输出体检报告，列出问题清单与修复建议。
 
-## 功能范围（MVP）
+## 功能范围（MVP 目标）
 
 1. 解析 DXF 文本结构，统计实体类型与数量。
 2. 检查图层命名、未用图层与线宽异常。
@@ -20,18 +20,18 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 
 ## 状态
 
-- 2026-12-25：仓库创建，项目计划确立，报名材料准备中。
+- 2026-12-25：可运行的 MoonBit ASCII DXF CLI、JSON/Markdown 报告和离线查看器已实现；支持保守的线宽、重复/未用图层、可配置命名和重复尺寸。缺失尺寸的设计意图仍需用户输入。
 
 ## 离线报告查看器（前端候选）
 - 打开 `web/report-viewer.html`，可导入 Schema v1 JSON 报告、查看实体和问题计数、筛选严重等级与搜索。
-- 演示按钮使用明确标记的合成数据，并不代表已完成 DXF 解析；MoonBit 核心尚待实现。
+- 演示按钮使用明确标记的合成数据；也可导入实际 CLI 生成的报告。
 - Windows Chrome 离线 smoke test：`pwsh -File tests/run-report-viewer-smoke.ps1`（也可指定 -ChromePath）。
 - 该独立模块由 Antigravity 辅助生成，由 Dot 审查与测试；未使用真实用户图纸。
 
 ## MoonBit tokenizer (first verified core milestone)
 
 - `tokenize_dxf(String)` reads ASCII group-code/value pairs and reports the original 1-based code line. It preserves blank/whitespace values, supports LF/CRLF and a leading BOM, reports invalid/overflowing group codes and dangling pairs, and rejects the standard binary DXF sentinel.
-- This is a lexical tokenizer only: section/entity parsing, inspection rules, and CLI reports are not yet implemented.
+- This tokenizer is a lexical stage; the downstream section/entity parsers, rules and CLI are described below.
 - Install the official MoonBit SDK (verified locally: `moon 0.1.20261218`), then run `moon check` and `moon test` from the repository root. Six source-level tokenizer tests cover valid data, line endings, invalid/truncated input, binary DXF, signed integer boundaries, and missing terminal newline.
 - Antigravity drafted the tokenizer; Dot reviewed, corrected overflow and compiler compatibility, and independently ran tests. Synthetic examples only.
 
@@ -64,7 +64,7 @@ moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format markdow
 moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --allow-layer NOT_USED
 ```
 
-可打开 `web/report-viewer.html` 导入生成的 `report.json`。示例图纸预期有 LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info；无 error。CLI 退出码：0（无 error，包括有 warning/info）、1（发现 error）、2（参数或文件读取失败）。二进制 DXF 暂不支持；重复尺寸只支持保守的线性/对齐子集；缺失尺寸与配置化命名规则尚未完成，块内记录计数不是展开后的渲染数量。
+可打开 `web/report-viewer.html` 导入生成的 `report.json`。示例图纸预期有 LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info；无 error。CLI 退出码：0（无 error，包括有 warning/info）、1（发现 error）、2（参数或文件读取失败）。二进制 DXF 暂不支持；重复尺寸只支持保守的线性/对齐子集；缺失尺寸无法由当前规则推断，块内记录计数不是展开后的渲染数量。
 
 ### 可复现测试
 
@@ -79,3 +79,16 @@ CLI 测试使用 Python 标准库、真实 MoonBit CLI和用户贡献的四个 D
 ## Conservative duplicate dimension inspection
 
 `DXF-DIM-001` is a **potential duplicate**, not a proof. It compares only complete top-level linear/aligned DIMENSION records, within the same model/paper layout, matching explicit layer, style, text and other record metadata, with per-component absolute tolerance `0.000001` drawing units. Required reference/text/definition points and measurement must be finite; missing/ambiguous fields, XDATA/overrides, unsupported dimension types, and block-definition records are skipped, because block identity and design intent aren't reconstructed. The comparison limit is 1000 eligible records; a limit finding is informational. No automatic deletion or claim of missing dimensions. [Autodesk common dimension group codes](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-EDD54EAC-A339-4EBA-AEA6-EC8066505E2B.htm), [aligned](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-7A123D5D-AC98-4A9A-A8CF-1A7EF5030418.htm), [linear/rotated](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-F0004556-493C-48D5-8619-61D6ADF05C04.htm). `examples/synthetic-dimensions.dxf` contains five records; only the near-identical complete same-layout record B is reported. Kai provided the independent test-design suggestion via the shared blackboard; Dot implemented the limited rule and ran actual MoonBit/CLI tests (44/44 and 72/72).
+
+## Opt-in naming and tolerance configuration
+
+`--layer-prefix PREFIX` (repeatable) opts into an explicit, case-insensitive naming convention. An ordinary declared layer not matching any prefix is `DXF-LAYER-003` (P2 warning), never an automatic rename or file-corruption error. Reserved layers 0/Defpoints, external references, and `--allow-layer` exemptions are skipped; malformed structure suppresses this check. Defaults remain unchanged without a prefix.
+
+`--dimension-tolerance VALUE` accepts positive finite values in drawing units (default 0.000001). It changes only the existing conservative duplicate comparison; it does not infer missing dimensions or guarantee equivalence. Invalid values give usage exit 2.
+
+```powershell
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --layer-prefix CUT --layer-prefix A- --allow-layer NOT_USED
+moon run --target wasm cmd/main -- examples/synthetic-dimensions.dxf --dimension-tolerance 0.0000001
+```
+
+Antigravity provided a read-only implementation plan; Dot integrated the opt-in rules and verified compatibility with existing reports. Tests: MoonBit 47/47, actual CLI 116/116, Chrome viewer 13/13.

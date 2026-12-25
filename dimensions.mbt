@@ -299,3 +299,35 @@ test "incomplete block and distinct annotation are skipped conservatively" {
   )
   assert_eq(issues.length(), 0)
 }
+
+///|
+pub let default_dimension_tolerance : Double = 0.000001
+
+///|
+pub fn parse_positive_tolerance(raw : String) -> Double? {
+  match dim_number(raw) {
+    Some(n) => if n > 0.0 { Some(n) } else { None }
+    None => None
+  }
+}
+
+///|
+test "parse positive finite tolerance" {
+  assert_eq(parse_positive_tolerance("0.001"), Some(0.001))
+  assert_eq(parse_positive_tolerance(" 1e-6 "), Some(0.000001))
+  for raw in ["0", "-0.1", "NaN", "Infinity", "abc", "1e999", "1e-999", ""] {
+    assert_eq(parse_positive_tolerance(raw), None)
+  }
+}
+
+///|
+test "custom tolerance changes only comparable dimensions" {
+  let a = dim_fixture("A", "10", "0", "0", "Model", 1)
+  let c = dim_fixture("C", "10.001", "0", "0", "Model", 40)
+  let entities : DxfEntities = { entities: [a, c], issues: [], }
+  assert_eq(
+    inspect_duplicate_dimensions(entities, default_dimension_tolerance).length(),
+    0,
+  )
+  assert_eq(inspect_duplicate_dimensions(entities, 0.002).length(), 1)
+}

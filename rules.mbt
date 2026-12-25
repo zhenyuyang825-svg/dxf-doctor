@@ -700,3 +700,127 @@ test "synthetic example reports only unreferenced ordinary layer" {
   assert_eq(res[0].layer, Some("NOT_USED"))
   assert_eq(res[0].severity, "info")
 }
+
+///|
+// Opt-in naming convention: no assumptions about drawing standards when omitted.
+pub fn inspect_layer_prefixes(
+  layers : DxfLayers,
+  allowed_prefixes : Array[String],
+  layer_allowlist : Array[String],
+) -> Array[InspectionIssue] {
+  let issues : Array[InspectionIssue] = []
+  let prefixes : Array[String] = []
+  for prefix in allowed_prefixes {
+    let name = normalize_keyword(prefix)
+    if name != "" {
+      prefixes.push(name)
+    }
+  }
+  if prefixes.is_empty() || !layers.issues.is_empty() {
+    return issues
+  }
+  let exemptions : Map[String, Bool] = Map([])
+  for exemption in layer_allowlist {
+    exemptions[normalize_keyword(exemption)] = true
+  }
+  let expected_list = prefixes.join(", ")
+  for layer in layers.layers {
+    match layer.name {
+      None => ()
+      Some(raw_name) => {
+        let key = normalize_keyword(raw_name)
+        if key == "" ||
+          key == "0" ||
+          key == "DEFPOINTS" ||
+          contains_pipe(raw_name) ||
+          exemptions.get(key) is Some(true) {
+          continue
+        }
+        // Externally dependent and ambiguous records can be outside local naming policy.
+        let mut xref = false
+        for pair in layer.groups {
+          if pair.code == 70 {
+            match parse_group_code(pair.value) {
+              None => xref = true
+              Some(flags) => if (flags & (16 | 32)) != 0 { xref = true }
+            }
+          }
+        }
+        if xref {
+          continue
+        }
+        let mut matched = false
+        for prefix in prefixes {
+          if key.has_prefix(prefix) {
+            matched = true
+            break
+          }
+        }
+        if !matched {
+          let name_pair = find_group_pair(layer.groups, 2)
+          let pair_line = match name_pair {
+            Some(p) => p.line
+            None => layer.line
+          }
+          let pair_raw = match name_pair {
+            Some(p) => p.value
+            None => raw_name
+          }
+          issues.push({
+            rule_id: "DXF-LAYER-003",
+            severity: "warning",
+            category: "P2",
+            message: "Declared layer name does not match any configured --layer-prefix",
+            section: "TABLES",
+            line: pair_line,
+            entity_handle: layer.handle,
+            layer: Some(raw_name),
+            group_code: Some(2),
+            raw_value: Some(pair_raw),
+            expected: "Layer name starting with one of: \{expected_list} (case-insensitive)",
+            actual: pair_raw,
+            suggestion: "Review the naming convention; rename manually or exempt with --allow-layer.",
+          })
+        }
+      }
+    }
+  }
+  issues
+}
+
+///|
+test "opt-in layer prefixes preserve reserved, allowed, external and matched layers" {
+  let names = [
+    "0", "Defpoints", "XREF|WALL", "a-wall", "S-BEAM", "EXEMPT_ME", "BAD_LAYER",
+    "EXTERNAL",
+  ]
+  let records : Array[DxfLayer] = []
+  for i, name in names {
+    records.push({
+      name: Some(name),
+      line: i * 10 + 1,
+      handle: Some("L\{i}"),
+      groups: [
+        { code: 2, value: name, line: i * 10 + 3, },
+        {
+          code: 70,
+          value: if name == "EXTERNAL" {
+            "16"
+          } else {
+            "0"
+          },
+          line: i * 10 + 5,
+        },
+      ],
+    })
+  }
+  let layers : DxfLayers = { layers: records, issues: [], }
+  assert_eq(inspect_layer_prefixes(layers, [], []).length(), 0)
+  let issues = inspect_layer_prefixes(layers, ["A-", "s-"], ["exempt_me"])
+  assert_eq(issues.length(), 1)
+  assert_eq(issues[0].rule_id, "DXF-LAYER-003")
+  assert_eq(issues[0].severity, "warning")
+  assert_eq(issues[0].line, 63)
+  assert_eq(issues[0].entity_handle, Some("L6"))
+  assert_eq(issues[0].raw_value, Some("BAD_LAYER"))
+}
