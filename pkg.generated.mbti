@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn inspect_records(DxfSections, DxfEntities, DxfLayers, Array[String]) -> Array[InspectionIssue]
+
 pub fn parse_entities(DxfSections) -> DxfEntities
 
 pub fn parse_layers(DxfSections) -> DxfLayers
@@ -65,6 +67,23 @@ pub(all) struct GroupPair {
   code : Int32
   value : String
   line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct InspectionIssue {
+  rule_id : String
+  severity : String
+  category : String
+  message : String
+  section : String
+  line : Int32
+  entity_handle : String?
+  layer : String?
+  group_code : Int32?
+  raw_value : String?
+  expected : String
+  actual : String
+  suggestion : String
 }
 
 #derive(Eq, @debug.Debug)
