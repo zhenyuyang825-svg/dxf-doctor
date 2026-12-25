@@ -1,0 +1,61 @@
+"""End-to-end CLI smoke tests. Uses only Python stdlib and the installed MoonBit SDK."""
+from pathlib import Path
+import hashlib, json, re, subprocess, tempfile, os
+
+ROOT = Path(__file__).resolve().parents[1]
+MOON = os.environ.get("MOON_EXE", "moon")
+BASE = [MOON, "run", "--target", "wasm", "cmd/main", "--"]
+checks = []
+def check(name, condition):
+    assert condition, name
+    checks.append(name)
+def run(*args):
+    return subprocess.run(BASE + list(map(str, args)), cwd=ROOT, capture_output=True, encoding="utf-8", errors="strict", timeout=60)
+def reports(path, expected_exit, required=(), extra=()):
+    original = hashlib.sha256(path.read_bytes()).hexdigest()
+    j = run(path, "--format", "json", *extra)
+    md = run(path, "--format", "markdown", *extra)
+    check(path.name + " exit codes", j.returncode == md.returncode == expected_exit)
+    data = json.loads(j.stdout)
+    check(path.name + " schema/source", data["schema_version"] == 1 and data["source_name"] == path.name)
+    issues = data["issues"]
+    totals = {s: sum(i["severity"] == s for i in issues) for s in ("error", "warning", "info")}
+    check(path.name + " count consistency", data["issue_total"] == len(issues) and data["severity_counts"] == totals and f"Issues: {len(issues)} | error: {totals['error']} | warning: {totals['warning']} | info: {totals['info']}" in md.stdout)
+    headers = re.findall(r"^### Issue (\d+): (.+?) \((error|warning|info), (P[012])\)$", md.stdout, re.M)
+    actual = [(int(index), rule.replace(r"\_", "_"), severity, category) for index, rule, severity, category in headers]
+    check(path.name + " stable issue order", actual == [(i["issue_index"],i["rule_id"],i["severity"],i["category"]) for i in issues])
+    check(path.name + " required diagnostic codes", set(required).issubset({i["rule_id"] for i in issues}))
+    check(path.name + " location matches", all(i["location"]["line"] == i["line"] for i in issues))
+    check(path.name + " input unchanged", hashlib.sha256(path.read_bytes()).hexdigest() == original)
+    return data
+
+def main():
+    fixtures=ROOT/"tests"/"fixtures"
+    d=reports(fixtures/"valid-minimal.dxf",0)
+    check("minimal LINE count and no errors",d["entity_counts"].get("LINE")==1 and d["severity_counts"]["error"]==0)
+    reports(fixtures/"truncated.dxf",1,("UNTERMINATED_SECTION","MISSING_EOF"))
+    reports(fixtures/"missing-eof.dxf",1,("MISSING_EOF",))
+    reports(fixtures/"odd-lines.dxf",1,("DANGLING_CODE",))
+    example=ROOT/"examples"/"synthetic-basic.dxf"
+    d=reports(example,0,("DXF-LAYER-002",))
+    check("synthetic counts and unused candidate",d["entity_counts"]=={"LINE":1,"CIRCLE":1} and [(i["layer"],i["severity"]) for i in d["issues"]]==[("NOT_USED","info")])
+    d=reports(example,0,extra=("--allow-layer","not_used"))
+    check("allowlist suppresses candidate",d["issue_total"]==0)
+    with tempfile.TemporaryDirectory(prefix="dxf-doctor-cli-") as tmp:
+        tmp=Path(tmp)
+        bad=tmp/"bad weights.dxf"
+        bad.write_text("0\nSECTION\n2\nENTITIES\n0\nLINE\n5\nA\n8\n0\n370\n37\n370\n25.5\n0\nENDSEC\n0\nEOF\n",encoding="utf-8")
+        data=reports(bad,1,("DXF-LW-001","DXF-LW-002"))
+        check("lineweight evidence",[(i["line"],i["evidence"]["rawValue"]) for i in data["issues"]]==[(11,"37"),(13,"25.5")])
+        binary=tmp/"binary.dxf"
+        binary.write_bytes(b"AutoCAD Binary DXF\r\n\x1a\x00")
+        reports(binary,1,("BINARY_DXF",))
+        missing=run(tmp/"not-found.dxf")
+        check("missing file exit 2",missing.returncode==2 and not missing.stdout.strip() and "Could not read" in missing.stderr)
+    check("help exit 0",run("--help").returncode==0)
+    check("absent input exit 2",run().returncode==2)
+    check("bad format exit 2",run(example,"--format","xml").returncode==2)
+    print(f"CLI smoke: {len(checks)}/{len(checks)} passed")
+
+if __name__=="__main__":
+    main()

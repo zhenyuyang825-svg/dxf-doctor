@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "zhenyuyang825-svg/dxf-doctor" @lib,
+}
+pkgtype(kind: "executable")

@@ -3,6 +3,7 @@
  const $=id=>document.getElementById(id), checks=[];
  const check=(name,pass)=>checks.push({name,pass:!!pass});
  const click=id=>$(id).click();
+ const waitFor=async predicate=>{ for(let i=0;i<30;i++){if(predicate())return;await new Promise(r=>setTimeout(r,100));} };
  function load(obj){$('jsonInput').value=JSON.stringify(obj);click('loadBtn')}
  const base={schema_version:1,source_name:'sample.dxf',entity_counts:{LINE:2},issues:[{rule_id:'RULE_A',severity:'warning',message:'testing',entity_handle:null,layer:'legacy',line:null,suggestion:'review'}]};
  check('initial empty',$('reportSection').hidden);
@@ -18,8 +19,13 @@
  window.injected=false;load({...base,source_name:'<img src=x onerror="window.injected=true">',issues:[{...base.issues[0],message:'window.injected=true<\/script>'}]});
  check('hostile text safe',!window.injected&&!$('sourceLabel').querySelector('img')&&$('sourceLabel').textContent.includes('<img'));
  click('clearBtn');const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(base)],'file.json',{type:'application/json'}));$('fileInput').files=dt.files;$('fileInput').dispatchEvent(new Event('change'));
- await new Promise(r=>setTimeout(r,200));
+ await waitFor(()=>!$('reportSection').hidden&&$('sourceLabel').textContent.includes('sample.dxf'));
  check('local file imported',!$('reportSection').hidden&&$('sourceLabel').textContent.includes('sample.dxf'));
+ if(typeof window.__cliReportText === 'string'){
+   click('clearBtn');const report=JSON.parse(window.__cliReportText);const data=new DataTransfer();data.items.add(new File([window.__cliReportText],'generated-report.json',{type:'application/json'}));$('fileInput').files=data.files;$('fileInput').dispatchEvent(new Event('change'));
+   await waitFor(()=>!$('reportSection').hidden&&$('sourceLabel').textContent.includes(report.source_name));
+   check('actual MoonBit CLI report imported',!$('reportSection').hidden&&$('sourceLabel').textContent.includes(report.source_name)&&$('issueList').children.length===report.issues.length&&$('issueList').textContent.includes('DXF-LAYER-002')&&$('issueList').textContent.includes('NOT_USED'));
+ }
  const out=document.createElement('pre');out.id='TEST-RESULT';out.textContent=JSON.stringify({passed:checks.filter(x=>x.pass).length,total:checks.length,checks});document.body.append(out);
  document.title=checks.every(x=>x.pass)?'PASS':'FAIL';
 })();

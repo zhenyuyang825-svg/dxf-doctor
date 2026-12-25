@@ -41,7 +41,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Structure parser and synthetic example
 
-`parse_sections(tokenize_dxf(text))` preserves section contents and source line numbers, recognizes standard section names, and reports malformed nesting, blank names, missing terminators, stray data and missing/extra EOF markers. Unknown sections and optional section omissions are not errors. `examples/synthetic-basic.dxf` is a deliberately small synthetic test drawing; its expected results are documented alongside it. No private user drawing is included. Entity and layer semantics are not yet implemented. Antigravity provided a draft independently reviewed by Dot; eight additional section tests pass (14 total MoonBit tests).
+`parse_sections(tokenize_dxf(text))` preserves section contents and source line numbers, recognizes standard section names, and reports malformed nesting, blank names, missing terminators, stray data and missing/extra EOF markers. Unknown sections and optional section omissions are not errors. `examples/synthetic-basic.dxf` is a deliberately small synthetic test drawing; its expected results are documented alongside it. No private user drawing is included. This section describes the structural milestone; the subsequent modules provide entity/layer semantics. Antigravity provided a draft independently reviewed by Dot; eight additional section tests pass (14 total MoonBit tests).
 ## Entity record extractor
 
 `parse_entities(parse_sections(tokenize_dxf(text)))` extracts entity groups and the first handle/layer from ENTITIES and BLOCKS. It preserves raw attributes, recognizes unknown kinds without rejecting them, identifies block-section records separately, diagnoses malformed block boundaries and duplicate metadata, and treats optional missing fields conservatively. Structural BLOCK/ENDBLK delimiters are not drawable entities; this is not a block expansion engine. Parsed counts are records, not rendered geometry. Eight new tests, including the synthetic drawing, pass (22 total). Antigravity drafted the module; Dot reviewed and fixed edge cases and ran compilation/tests independently.
@@ -53,4 +53,26 @@ MIT. See [LICENSE](LICENSE).
 `inspect_records(sections, entities, layers, layer_allowlist)` checks explicit entity/layer group 370 values against the [Autodesk AcDb::LineWeight enum](https://help.autodesk.com/view/OARX/2026/ENU/?guid=OARX-RefGuide-AcDb__LineWeight), flags repeated declared layer names, and suggests potentially unused ordinary layers only when parsing is clean. It accounts conservatively for entity/block records, XDATA layer references, current layer, reserved layers, allowlist, external references and [layer flags](https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-D94802B0-8BE8-4AC9-8054-17197688AFDB.htm). Candidate unused is informational, not proof of deletion safety. Each finding retains raw evidence, location and suggested review, and no automatic edits occur. Eight rule tests (38 total) include the full allowed enum and the synthetic drawing. Antigravity drafted the module; Dot independently reviewed and strengthened ambiguity handling and tested it.
 ## Unified report module
 
-`inspect_dxf(source_name, text, layer_allowlist)` runs the parsers and rules, deduplicates inherited structural diagnostics, and counts top-level and block-section records separately. `report_json` and `report_markdown` consume the same `DxfReport`, preserving issue order, severity counts and stable 1-based issue indices. JSON uses viewer-compatible `schema_version: 1` and `rule_id`, `entity_handle`, `line`, `layer`, `message`, `suggestion`; the conceptual issue model's category, location, evidence, expected and actual fields are included alongside those keys. No claim of expanded block geometry or CAD conformance is made. JSON uses the native serializer; Markdown escapes untrusted text. Four direct report tests bring the MoonBit total to 42. After the delegated task was blocked by an unsupported model setting, Dot implemented and tested this module directly. A file-reading CLI is the next integration step.
+`inspect_dxf(source_name, text, layer_allowlist)` runs the parsers and rules, deduplicates inherited structural diagnostics, and counts top-level and block-section records separately. `report_json` and `report_markdown` consume the same `DxfReport`, preserving issue order, severity counts and stable 1-based issue indices. JSON uses viewer-compatible `schema_version: 1` and `rule_id`, `entity_handle`, `line`, `layer`, `message`, `suggestion`; the conceptual issue model's category, location, evidence, expected and actual fields are included alongside those keys. No claim of expanded block geometry or CAD conformance is made. JSON uses the native serializer; Markdown escapes untrusted text. Four direct report tests bring the MoonBit total to 42. After the delegated task was blocked by an unsupported model setting, Dot implemented and tested this module directly. The CLI below integrates this report module.
+## 快速运行 / CLI
+
+使用官方 MoonBit SDK（本地实测 `moon 0.1.20261218`）和 WASM 目标，不需要额外 C 编译器。CLI 待读取一份 ASCII DXF 文件，默认 JSON 输出到标准输出，`--format markdown` 可选。仅检查，不更改输入图纸。
+
+```powershell
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format json | Set-Content -Encoding utf8 report.json
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format markdown
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --allow-layer NOT_USED
+```
+
+可打开 `web/report-viewer.html` 导入生成的 `report.json`。示例图纸预期有 LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info；无 error。CLI 退出码：0（无 error，包括有 warning/info）、1（发现 error）、2（参数或文件读取失败）。二进制 DXF 暂不支持；重复/缺失尺寸、配置化命名规则尚未完成，块内记录计数不是展开后的渲染数量。
+
+### 可复现测试
+
+```powershell
+moon check
+moon test
+python tests/cli_smoke.py
+pwsh -File tests/run-report-viewer-smoke.ps1 -CliReportPath report.json
+```
+
+CLI 测试使用 Python 标准库、真实 MoonBit CLI和用户贡献的四个 DXF 样本，校验退出码、同源 JSON/Markdown、顺序及数量、原始证据、allowlist、输入不变与二进制兼容限制；可选 Chrome 测试读取实际生成的合成报告，默认 Chrome 路径可用 `-ChromePath` 指定。Dot 实测核心 42/42、CLI 64/64、Chrome 13/13。
