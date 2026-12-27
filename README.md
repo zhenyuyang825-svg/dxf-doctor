@@ -2,7 +2,48 @@
 
 [中文快速上手、架构与验收说明](docs/quickstart-zh.md) | [示例报告 JSON](examples/reports/synthetic-dimensions.json) | [示例报告 Markdown](examples/reports/synthetic-dimensions.md)
 
-DXF 图纸体检工具，使用 MoonBit 开发，参加 MoonBit 黑客松 2026 年 12 月赛。
+DXF 图纸体检工具，使用 MoonBit 开发，参加 MoonBit 黑客松 2026 年 12 月赛。只读解析 ASCII DXF，检查图层、线宽与尺寸标注问题，输出 JSON / Markdown 体检报告，不修改输入图纸。
+
+## Installation
+
+需要官方 MoonBit SDK（moonc 不低于 1.0.0-rc3；本地与 CI 实测 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9`），安装见 [MoonBit 官方教程](https://docs.moonbitlang.com/en/latest/tutorial/tour.html)。克隆仓库后在根目录运行即可，无需额外 C 编译器。
+
+发布到 mooncakes.io 后也可作为库依赖引入：`moon add zhenyuyang825-svg/dxf-doctor`（发布完成前请用克隆方式）。
+
+## Usage
+
+```bash
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format json > report.json
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format markdown
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --allow-layer NOT_USED
+```
+
+```powershell
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format json | Set-Content -Encoding utf8 report.json
+moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format markdown
+```
+
+示例图纸预期：LINE、CIRCLE 各一个，未用图层候选 NOT_USED 仅 info，无 error。退出码：0（无 error）、1（发现 error）、2（参数或文件读取失败）。生成的 `report.json` 可导入 `web/report-viewer.html` 离线查看。
+
+## Examples
+
+- `examples/synthetic-basic.dxf`：基础合成图纸，预期见 `examples/synthetic-basic-expectations.md`。
+- `examples/synthetic-dimensions.dxf`：重复尺寸合成图纸；示例报告见 `examples/reports/`。
+
+## Testing
+
+```bash
+moon check
+moon build --target wasm cmd/main
+moon test
+python3 tests/cli_smoke.py
+```
+
+最新实测：MoonBit 单元测试 52/52、CLI 端到端 210/210、Chrome 查看器 13/13（查看器 smoke 为 Windows 可选复现）。CI 见下文 Continuous integration。
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ## 解决什么问题
 
@@ -58,7 +99,7 @@ MIT. See [LICENSE](LICENSE).
 `inspect_dxf(source_name, text, layer_allowlist)` runs the parsers and rules, deduplicates inherited structural diagnostics, and counts top-level and block-section records separately. `report_json` and `report_markdown` consume the same `DxfReport`, preserving issue order, severity counts and stable 1-based issue indices. JSON uses viewer-compatible `schema_version: 1` and `rule_id`, `entity_handle`, `line`, `layer`, `message`, `suggestion`; the conceptual issue model's category, location, evidence, expected and actual fields are included alongside those keys. No claim of expanded block geometry or CAD conformance is made. JSON uses the native serializer; Markdown escapes untrusted text. Four direct report tests bring the MoonBit total to 42. After the delegated task was blocked by an unsupported model setting, Dot implemented and tested this module directly. The CLI below integrates this report module.
 ## 快速运行 / CLI
 
-使用官方 MoonBit SDK（本地实测 `moon 0.1.20261218`）和 WASM 目标，不需要额外 C 编译器。CLI 待读取一份 ASCII DXF 文件，默认 JSON 输出到标准输出，`--format markdown` 可选。仅检查，不更改输入图纸。
+使用官方 MoonBit SDK（本地实测 `moon 0.1.20261218`）和 WASM 目标，不需要额外 C 编译器。CLI 读取一份 ASCII DXF 文件，默认 JSON 输出到标准输出，`--format markdown` 可选。仅检查，不更改输入图纸。
 
 ```powershell
 moon run --target wasm cmd/main -- examples/synthetic-basic.dxf --format json | Set-Content -Encoding utf8 report.json
@@ -112,7 +153,7 @@ MoonBit 49/49 and actual CLI 155/155 passed.
 
 The [GitHub Actions regression workflow](.github/workflows/regression.yml) uses a standard Ubuntu runner with read-only repository access, no saved checkout credentials, no secrets, and a 15-minute limit. It runs on pushes to main, pull requests and manual runs. The pinned MoonBit compiler is `v1.0.0-rc3+59b6157b9`, with `moon 0.1.20261218` (the locally verified versions). The Linux SDK SHA-256 is published by the [official MoonBit distribution endpoint](https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz.sha256); the core digest is pinned from the observed versioned official HTTPS archive, not an independently published checksum. The workflow fails on any digest or version mismatch rather than silently installing a newer SDK. Installation follows the official [MoonBit toolchain instructions](https://docs.moonbitlang.com/en/latest/tutorial/tour.html); no third-party package manager is required.
 
-The job runs `moon check`, `moon test` and `python3 tests/cli_smoke.py`. The optional real Chrome report-viewer smoke test remains separately reproducible on Windows as described above. The hosted CI result is visible under [Actions](https://github.com/zhenyuyang825-svg/dxf-doctor/actions); a local pass does not establish a hosted pass.
+The job runs `moon check`, `moon build --target wasm cmd/main`, `moon test` and `python3 tests/cli_smoke.py`, covering check, build and test. The optional real Chrome report-viewer smoke test remains separately reproducible on Windows as described above. The hosted CI result is visible under [Actions](https://github.com/zhenyuyang825-svg/dxf-doctor/actions); a local pass does not establish a hosted pass.
 
 ## Independent review and text-format edge cases
 
