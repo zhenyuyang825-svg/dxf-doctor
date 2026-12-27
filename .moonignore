@@ -1,0 +1,5 @@
+_build/
+.git/
+.github/
+*.log
+report.json
