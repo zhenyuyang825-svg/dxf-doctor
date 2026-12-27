@@ -3,3 +3,9 @@ _build/
 .github/
 *.log
 report.json
+target/
+.mooncakes/
+.moonagent/
+cmd/main/pkg.generated.mbti
+__pycache__/
+*.pyc

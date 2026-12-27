@@ -59,5 +59,10 @@ jobs:
         shell: bash
         run: |
           moon check
+          moon build --target wasm cmd/main
           moon test
           python3 tests/cli_smoke.py
+
+      - name: Check publishable module archive (no publication)
+        shell: bash
+        run: moon package --list

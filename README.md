@@ -8,7 +8,7 @@ DXF 图纸体检工具，使用 MoonBit 开发，参加 MoonBit 黑客松 2026 �
 
 需要官方 MoonBit SDK（moonc 不低于 1.0.0-rc3；本地与 CI 实测 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9`），安装见 [MoonBit 官方教程](https://docs.moonbitlang.com/en/latest/tutorial/tour.html)。克隆仓库后在根目录运行即可，无需额外 C 编译器。
 
-发布到 mooncakes.io 后也可作为库依赖引入：`moon add zhenyuyang825-svg/dxf-doctor`（发布完成前请用克隆方式）。
+目前发布前以仓库源码运行 CLI 为准。只有模块在 mooncakes.io 成功发布并可查询后，其他 MoonBit 项目才可通过 `moon add zhenyuyang825-svg/dxf-doctor` 添加库依赖；这不是全局 CLI 安装命令。
 
 ## Usage
 
@@ -37,7 +37,10 @@ moon check
 moon build --target wasm cmd/main
 moon test
 python3 tests/cli_smoke.py
+moon package --list
 ```
+
+最后一条命令只生成并列出模块归档，不需要登录、不上传、不发布。
 
 最新实测：MoonBit 单元测试 52/52、CLI 端到端 210/210、Chrome 查看器 13/13（查看器 smoke 为 Windows 可选复现）。CI 见下文 Continuous integration。
 
@@ -53,7 +56,7 @@ AI 生成或人工绘制的 CAD 图纸常有图层混乱、尺寸标注缺失或
 
 1. 解析 DXF 文本结构，统计实体类型与数量。
 2. 检查图层命名、未用图层与线宽异常。
-3. 检查尺寸标注缺失与重复标注。
+3. 检查潜在重复尺寸标注；仅在用户明确提供某图层最少标注数量时提示不足，不推断设计意图。
 4. 输出 Markdown / JSON 体检报告。
 5. 提供示例 DXF、运行说明与测试用例。
 
@@ -153,7 +156,7 @@ MoonBit 49/49 and actual CLI 155/155 passed.
 
 The [GitHub Actions regression workflow](.github/workflows/regression.yml) uses a standard Ubuntu runner with read-only repository access, no saved checkout credentials, no secrets, and a 15-minute limit. It runs on pushes to main, pull requests and manual runs. The pinned MoonBit compiler is `v1.0.0-rc3+59b6157b9`, with `moon 0.1.20261218` (the locally verified versions). The Linux SDK SHA-256 is published by the [official MoonBit distribution endpoint](https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz.sha256); the core digest is pinned from the observed versioned official HTTPS archive, not an independently published checksum. The workflow fails on any digest or version mismatch rather than silently installing a newer SDK. Installation follows the official [MoonBit toolchain instructions](https://docs.moonbitlang.com/en/latest/tutorial/tour.html); no third-party package manager is required.
 
-The job runs `moon check`, `moon build --target wasm cmd/main`, `moon test` and `python3 tests/cli_smoke.py`, covering check, build and test. The optional real Chrome report-viewer smoke test remains separately reproducible on Windows as described above. The hosted CI result is visible under [Actions](https://github.com/zhenyuyang825-svg/dxf-doctor/actions); a local pass does not establish a hosted pass.
+The job runs `moon check`, `moon build --target wasm cmd/main`, `moon test`, `python3 tests/cli_smoke.py` and `moon package --list`, verifying source, explicit WASM build, regressions and local module packaging without login or publication. The optional real Chrome report-viewer smoke test remains separately reproducible on Windows as described above. The hosted CI result is visible under [Actions](https://github.com/zhenyuyang825-svg/dxf-doctor/actions); a local pass does not establish a hosted pass.
 
 ## Independent review and text-format edge cases
 
